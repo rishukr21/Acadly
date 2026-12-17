@@ -184,8 +184,8 @@ export const LandingPage = () => {
                         AI Recommendation: Review TCP Congestion Control today.
                       </span>
                     </div>
-                    <span className="text-[10px] text-brand-600 dark:text-brand-400 font-semibold cursor-pointer">
-                      Start &rarr;
+                    <span className="text-[10px] text-brand-600 dark:text-brand-400 font-semibold">
+                      Preview
                     </span>
                   </div>
                 </div>
@@ -328,7 +328,7 @@ export const LandingPage = () => {
       </section>
 
       {/* Why Acadly & AI Learning Section */}
-      <section id="why-acadly" className="py-20 bg-slate-50/60 dark:bg-slate-900/40 border-t border-slate-200/80 dark:border-slate-800">
+      <section id="about" className="py-20 bg-slate-50/60 dark:bg-slate-900/40 border-t border-slate-200/80 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             <div className="space-y-6">
@@ -467,12 +467,12 @@ export const LandingPage = () => {
           </p>
           <div className="pt-4 flex flex-wrap justify-center gap-3">
             <Link to="/register">
-              <Button size="lg" className="bg-white text-brand-900 hover:bg-slate-100 shadow-lg">
+              <Button variant="inverted" size="lg">
                 Create Free Account
               </Button>
             </Link>
             <Link to="/login">
-              <Button variant="outline" size="lg" className="border-white/30 text-white hover:bg-white/10">
+              <Button variant="outlineLight" size="lg">
                 Log In
               </Button>
             </Link>

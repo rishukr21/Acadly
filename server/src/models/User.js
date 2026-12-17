@@ -31,8 +31,17 @@ const userSchema = new mongoose.Schema(
     },
     googleId: {
       type: String,
+      unique: true,
       sparse: true,
       index: true,
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
     },
     avatar: {
       type: String,
@@ -100,10 +109,12 @@ userSchema.methods.comparePassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.passwordHash);
 };
 
-// Transform to JSON - Strip out passwordHash and version key
+// Transform to JSON - Strip out sensitive fields and version key
 userSchema.methods.toJSON = function () {
   const user = this.toObject();
   delete user.passwordHash;
+  delete user.resetPasswordToken;
+  delete user.resetPasswordExpires;
   delete user.__v;
   return user;
 };

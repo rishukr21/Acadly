@@ -1,8 +1,10 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import ModulePlaceholder from './ModulePlaceholder';
+import { useToast } from '../../context/ToastContext';
 
 export const AIStudyAssistantPage = () => {
+  const toast = useToast();
   return (
     <ModulePlaceholder
       icon={<Sparkles className="w-7 h-7" />}
@@ -11,7 +13,8 @@ export const AIStudyAssistantPage = () => {
       emptyTitle="Your AI tutor is ready to assist"
       emptyDescription="Ask technical questions, generate practice quizzes for upcoming modules, and clarify tough engineering concepts."
       actionLabel="Start New Conversation"
-      onAction={() => alert('AI Assistant integration is scheduled for Phase 3!')}
+      badge="Phase 3 Module"
+      onAction={() => toast.info('AI Study Assistant integration is scheduled for Phase 3.')}
     />
   );
 };

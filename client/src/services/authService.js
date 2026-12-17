@@ -6,7 +6,7 @@ export const authService = {
     return api.post('/auth/register', userData);
   },
 
-  // Login with email and password
+  // Login with email, password, and rememberMe
   login: async (credentials) => {
     return api.post('/auth/login', credentials);
   },
@@ -14,6 +14,16 @@ export const authService = {
   // Google OAuth verification
   googleLogin: async (credential) => {
     return api.post('/auth/google', { credential });
+  },
+
+  // Request password reset
+  forgotPassword: async (email) => {
+    return api.post('/auth/forgot-password', { email });
+  },
+
+  // Complete password reset
+  resetPassword: async (payload) => {
+    return api.post('/auth/reset-password', payload);
   },
 
   // Fetch current authenticated user

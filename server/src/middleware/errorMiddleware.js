@@ -17,10 +17,22 @@ export const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
 
+  // Handle malformed JSON request bodies
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    statusCode = 400;
+    message = 'Invalid JSON payload provided.';
+  }
+
+  // Handle Mongoose invalid ObjectId
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = 'Invalid identifier format.';
+  }
+
   // Handle Mongoose duplicate key error (e.g. unique email)
   if (err.code === 11000) {
     statusCode = 400;
-    const field = Object.keys(err.keyValue)[0];
+    const field = Object.keys(err.keyValue || {})[0] || 'field';
     message = `An account with this ${field} already exists.`;
   }
 

@@ -1,8 +1,10 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
 import ModulePlaceholder from './ModulePlaceholder';
+import { useToast } from '../../context/ToastContext';
 
 export const NotesResourcesPage = () => {
+  const toast = useToast();
   return (
     <ModulePlaceholder
       icon={<FileText className="w-7 h-7" />}
@@ -11,7 +13,8 @@ export const NotesResourcesPage = () => {
       emptyTitle="No study materials uploaded yet"
       emptyDescription="Upload lecture PDFs, organize topic-wise cheatsheets, and attach question banks for quick access."
       actionLabel="Upload Resource"
-      onAction={() => alert('Resource management is coming in Phase 2!')}
+      badge="Phase 3 Module"
+      onAction={() => toast.info('Notes & resource uploads will be enabled in Phase 3.')}
     />
   );
 };

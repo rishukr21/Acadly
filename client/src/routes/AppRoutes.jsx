@@ -13,13 +13,15 @@ import PublicRoute from './PublicRoute';
 import LandingPage from '../pages/LandingPage';
 import LoginPage from '../pages/LoginPage';
 import RegisterPage from '../pages/RegisterPage';
+import ResetPasswordPage from '../pages/ResetPasswordPage';
 import OnboardingPage from '../pages/OnboardingPage';
 import DashboardPage from '../pages/DashboardPage';
 import SettingsPage from '../pages/SettingsPage';
 import NotFoundPage from '../pages/NotFoundPage';
 
-// Module Placeholders
+// Module Placeholders & Phase 2 Pages
 import MySubjectsPage from '../pages/modules/MySubjectsPage';
+import SubjectDetailPage from '../pages/modules/SubjectDetailPage';
 import StudyPlannerPage from '../pages/modules/StudyPlannerPage';
 import ExamSchedulePage from '../pages/modules/ExamSchedulePage';
 import PomodoroPage from '../pages/modules/PomodoroPage';
@@ -40,6 +42,7 @@ export const AppRoutes = () => {
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       </Route>
 
       {/* Onboarding Route (requires auth, redirects if already completed) */}
@@ -52,6 +55,7 @@ export const AppRoutes = () => {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/subjects" element={<MySubjectsPage />} />
+          <Route path="/dashboard/subjects/:id" element={<SubjectDetailPage />} />
           <Route path="/dashboard/planner" element={<StudyPlannerPage />} />
           <Route path="/dashboard/exams" element={<ExamSchedulePage />} />
           <Route path="/dashboard/pomodoro" element={<PomodoroPage />} />

@@ -8,11 +8,31 @@ import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import healthRoutes from './routes/healthRoutes.js';
+import subjectRoutes from './routes/subjectRoutes.js';
+import unitRoutes from './routes/unitRoutes.js';
+import chapterRoutes from './routes/chapterRoutes.js';
+import topicRoutes from './routes/topicRoutes.js';
+import taskRoutes from './routes/taskRoutes.js';
+import examRoutes from './routes/examRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
 
 const app = express();
 
+// Hide Express powered-by signature
+app.disable('x-powered-by');
+
 // Trust proxy in production / local dev for correct rate limit IP tracking
 app.set('trust proxy', 1);
+
+// Standard HTTP security headers (allowing Google Identity Services popups)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  next();
+});
 
 // CORS configuration
 const allowedOrigins = [
@@ -26,13 +46,18 @@ app.use(
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, postman)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.indexOf(origin) !== -1 || origin.startsWith('http://localhost:')) {
+      const isLocalDev =
+        ENV.NODE_ENV === 'development' &&
+        (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'));
+      if (allowedOrigins.includes(origin) || isLocalDev) {
         return callback(null, true);
       }
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
+      const corsErr = new Error(`CORS blocked for origin: ${origin}`);
+      corsErr.statusCode = 403;
+      return callback(corsErr);
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   })
 );
@@ -49,6 +74,13 @@ app.use('/api', apiLimiter);
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/subjects', subjectRoutes);
+app.use('/api/units', unitRoutes);
+app.use('/api/chapters', chapterRoutes);
+app.use('/api/topics', topicRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/exams', examRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 
 // Root route
 app.get('/', (req, res) => {

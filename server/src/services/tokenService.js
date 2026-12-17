@@ -5,26 +5,35 @@ export const COOKIE_NAME = 'acadly_token';
 
 /**
  * Generate a JWT token for a given user ID
+ * @param {string} userId
+ * @param {boolean} rememberMe
  */
-export const generateToken = (userId) => {
+export const generateToken = (userId, rememberMe = true) => {
+  const expiresIn = rememberMe ? (ENV.JWT_EXPIRES_IN || '7d') : '1d';
   return jwt.sign({ id: userId }, ENV.JWT_SECRET, {
-    expiresIn: ENV.JWT_EXPIRES_IN || '7d',
+    expiresIn,
   });
 };
 
 /**
  * Set HTTP-only secure cookie on response object
+ * When rememberMe is false, omits maxAge so it acts as a browser session cookie
  */
-export const setTokenCookie = (res, token) => {
+export const setTokenCookie = (res, token, rememberMe = true) => {
   const isProduction = ENV.NODE_ENV === 'production';
-  
-  res.cookie(COOKIE_NAME, token, {
+
+  const cookieOptions = {
     httpOnly: true,
     secure: isProduction, // HTTPS in production
     sameSite: isProduction ? 'none' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds
     path: '/',
-  });
+  };
+
+  if (rememberMe) {
+    cookieOptions.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+  }
+
+  res.cookie(COOKIE_NAME, token, cookieOptions);
 };
 
 /**
@@ -32,7 +41,7 @@ export const setTokenCookie = (res, token) => {
  */
 export const clearTokenCookie = (res) => {
   const isProduction = ENV.NODE_ENV === 'production';
-  
+
   res.cookie(COOKIE_NAME, '', {
     httpOnly: true,
     secure: isProduction,

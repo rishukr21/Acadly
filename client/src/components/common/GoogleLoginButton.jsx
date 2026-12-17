@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { useNavigate } from 'react-router-dom';
 import { Info } from 'lucide-react';
@@ -7,6 +8,7 @@ import Modal from './Modal';
 
 export const GoogleLoginButton = ({ text = 'continue_with' }) => {
   const { googleLogin } = useAuth();
+  const { isDark } = useTheme();
   const toast = useToast();
   const navigate = useNavigate();
   const buttonRef = useRef(null);
@@ -15,52 +17,68 @@ export const GoogleLoginButton = ({ text = 'continue_with' }) => {
 
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
-  const handleCredentialResponse = async (response) => {
-    if (!response.credential) return;
-    try {
-      setLoading(true);
-      const user = await googleLogin(response.credential);
-      toast.success(`Welcome, ${user.name}!`);
-      if (user.onboardingCompleted) {
-        navigate('/dashboard');
-      } else {
-        navigate('/onboarding');
+  const handleCredentialResponse = useCallback(
+    async (response) => {
+      if (!response.credential) return;
+      try {
+        setLoading(true);
+        const user = await googleLogin(response.credential);
+        toast.success(`Welcome, ${user.name}!`);
+        if (user.onboardingCompleted) {
+          navigate('/dashboard');
+        } else {
+          navigate('/onboarding');
+        }
+      } catch (err) {
+        toast.error(err.message || 'Google authentication failed');
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      toast.error(err.message || 'Google authentication failed');
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [googleLogin, navigate, toast]
+  );
 
   useEffect(() => {
     if (!googleClientId) return;
 
-    const interval = setInterval(() => {
+    const renderGoogleButton = () => {
       if (window.google?.accounts?.id && buttonRef.current) {
-        clearInterval(interval);
         try {
+          const containerWidth = buttonRef.current.offsetWidth || 340;
+          const clampedWidth = Math.min(Math.max(containerWidth, 220), 400);
+
           window.google.accounts.id.initialize({
             client_id: googleClientId,
             callback: handleCredentialResponse,
             auto_select: false,
           });
 
+          buttonRef.current.innerHTML = '';
           window.google.accounts.id.renderButton(buttonRef.current, {
-            theme: document.documentElement.classList.contains('dark') ? 'filled_black' : 'outline',
+            theme: isDark ? 'filled_black' : 'outline',
             size: 'large',
-            width: '100%',
+            width: clampedWidth,
             text,
             shape: 'rectangular',
           });
+          return true;
         } catch (e) {
           console.error('Google button render error:', e);
         }
       }
+      return false;
+    };
+
+    if (renderGoogleButton()) return;
+
+    const interval = setInterval(() => {
+      if (renderGoogleButton()) {
+        clearInterval(interval);
+      }
     }, 200);
 
     return () => clearInterval(interval);
-  }, [googleClientId, text]);
+  }, [googleClientId, text, isDark, handleCredentialResponse]);
 
   if (!googleClientId) {
     return (
@@ -115,7 +133,7 @@ export const GoogleLoginButton = ({ text = 'continue_with' }) => {
                 <li>Create an OAuth 2.0 Client ID in Google Cloud Console.</li>
                 <li>Add <code className="text-brand-600 bg-brand-50 dark:bg-brand-950 px-1 py-0.5 rounded">http://localhost:5173</code> to Authorized JavaScript origins.</li>
                 <li>Paste your client ID in <code className="text-brand-600 bg-brand-50 dark:bg-brand-950 px-1 py-0.5 rounded">client/.env</code> as <code className="font-mono">VITE_GOOGLE_CLIENT_ID</code>.</li>
-                <li>Paste your client ID & secret in <code className="text-brand-600 bg-brand-50 dark:bg-brand-950 px-1 py-0.5 rounded">server/.env</code>.</li>
+                <li>Paste your client ID &amp; secret in <code className="text-brand-600 bg-brand-50 dark:bg-brand-950 px-1 py-0.5 rounded">server/.env</code>.</li>
               </ol>
             </div>
             <div className="pt-2">

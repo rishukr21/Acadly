@@ -1,8 +1,10 @@
 import React from 'react';
 import { Trophy } from 'lucide-react';
 import ModulePlaceholder from './ModulePlaceholder';
+import { useToast } from '../../context/ToastContext';
 
 export const LeaderboardPage = () => {
+  const toast = useToast();
   return (
     <ModulePlaceholder
       icon={<Trophy className="w-7 h-7" />}
@@ -11,7 +13,8 @@ export const LeaderboardPage = () => {
       emptyTitle="Semester rankings are not active yet"
       emptyDescription="Rankings will calibrate as you and your batchmates log study minutes and complete syllabus topics."
       actionLabel="View Scoring Guidelines"
-      onAction={() => alert('Leaderboard rankings are coming in Phase 4!')}
+      badge="Phase 4 Module"
+      onAction={() => toast.info('Leaderboard rankings are scheduled for Phase 4.')}
     />
   );
 };

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { GraduationCap, Lock, Mail, AlertCircle, Info } from 'lucide-react';
+import { GraduationCap, Lock, Mail, AlertCircle, Info, CheckCircle2, ArrowRight } from 'lucide-react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import GoogleLoginButton from '../components/common/GoogleLoginButton';
@@ -9,6 +9,7 @@ import ThemeToggle from '../components/common/ThemeToggle';
 import Modal from '../components/common/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { authService } from '../services/authService';
 
 export const LoginPage = () => {
   const { login } = useAuth();
@@ -19,6 +20,10 @@ export const LoginPage = () => {
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState('');
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetSuccessMsg, setResetSuccessMsg] = useState('');
+  const [devResetPath, setDevResetPath] = useState('');
 
   const {
     register,
@@ -37,6 +42,7 @@ export const LoginPage = () => {
       const user = await login({
         email: data.email,
         password: data.password,
+        rememberMe: Boolean(data.rememberMe),
       });
       toast.success(`Welcome back, ${user.name}!`);
       if (user.onboardingCompleted) {
@@ -50,6 +56,34 @@ export const LoginPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (!resetEmail.trim()) return;
+    setResetLoading(true);
+    setResetSuccessMsg('');
+    setDevResetPath('');
+    try {
+      const response = await authService.forgotPassword(resetEmail.trim());
+      setResetSuccessMsg(
+        response.message ||
+          'If an account exists with this email, a password reset link has been generated.'
+      );
+      if (response.data?.devResetPath) {
+        setDevResetPath(response.data.devResetPath);
+      }
+    } catch (err) {
+      toast.error(err.message || 'Could not process password reset request.');
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const closeForgotModal = () => {
+    setForgotModalOpen(false);
+    setResetSuccessMsg('');
+    setDevResetPath('');
   };
 
   return (
@@ -71,7 +105,7 @@ export const LoginPage = () => {
           Welcome back
         </h2>
         <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
           <Link
             to="/register"
             className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400"
@@ -164,27 +198,66 @@ export const LoginPage = () => {
       {/* Forgot Password Modal */}
       <Modal
         isOpen={forgotModalOpen}
-        onClose={() => setForgotModalOpen(false)}
+        onClose={closeForgotModal}
         title="Reset Your Password"
       >
-        <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200/50 dark:border-brand-850/50 text-slate-700 dark:text-slate-300">
-            <Info className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
-            <p>
-              In this development phase, password resets can be requested by reaching out to your
-              administrator or re-registering with your academic email.
+        {!resetSuccessMsg ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+              Enter your registered email address and we will generate a secure 15-minute password reset link.
             </p>
+            <Input
+              label="Account Email"
+              type="email"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+              placeholder="rahul@college.edu"
+              leftIcon={<Mail className="w-4 h-4" />}
+              required
+            />
+            <div className="pt-2 flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={closeForgotModal}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" isLoading={resetLoading}>
+                Generate Reset Link
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div className="space-y-4 text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>{resetSuccessMsg}</p>
+            </div>
+
+            {devResetPath && (
+              <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200/60 dark:border-brand-850/60 space-y-2">
+                <div className="flex items-center gap-1.5 font-semibold text-brand-700 dark:text-brand-300">
+                  <Info className="w-3.5 h-3.5" />
+                  <span>Development Mode Preview</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  No SMTP server is configured, so the reset link is displayed here in development mode:
+                </p>
+                <Link
+                  to={devResetPath}
+                  onClick={closeForgotModal}
+                  className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                >
+                  <span>Proceed to Reset Password</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            )}
+
+            <div className="pt-2 flex justify-end">
+              <Button size="sm" onClick={closeForgotModal}>
+                Close
+              </Button>
+            </div>
           </div>
-          <p className="text-slate-500 dark:text-slate-400">
-            Automated email-based OTP/Magic link password reset is scheduled for integration in the
-            upcoming notifications sprint.
-          </p>
-          <div className="pt-2 flex justify-end">
-            <Button size="sm" onClick={() => setForgotModalOpen(false)}>
-              Got it
-            </Button>
-          </div>
-        </div>
+        )}
       </Modal>
     </div>
   );

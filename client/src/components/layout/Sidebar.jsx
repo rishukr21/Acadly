@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  X,
 } from 'lucide-react';
 import Avatar from '../common/Avatar';
 import { useAuth } from '../../context/AuthContext';
@@ -65,6 +66,15 @@ export const Sidebar = ({ isCollapsed, toggleCollapse, isMobileOpen, closeMobile
           title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        </button>
+
+        {/* Mobile Close Drawer Button */}
+        <button
+          onClick={closeMobile}
+          className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          aria-label="Close sidebar"
+        >
+          <X className="w-4 h-4" />
         </button>
       </div>
 

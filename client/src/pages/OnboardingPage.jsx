@@ -1,16 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   GraduationCap,
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
-  Sparkles,
   School,
-  BookOpen,
   Calendar,
-  Layers,
-  Award,
 } from 'lucide-react';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
@@ -21,16 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { userService } from '../services/userService';
 
-const AVATAR_PRESETS = [
-  'Felix',
-  'Aneka',
-  'Aria',
-  'Jasper',
-  'Milo',
-  'Sora',
-  'Leo',
-  'Zoe',
-];
+const AVATAR_PRESETS = ['Felix', 'Aneka', 'Aria', 'Jasper', 'Milo', 'Sora', 'Leo', 'Zoe'];
 
 const POPULAR_BRANCHES = [
   'Computer Science & Engineering',
@@ -51,7 +38,6 @@ export const OnboardingPage = () => {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
 
-  // Form State initialized with existing user properties
   const [formData, setFormData] = useState({
     name: user?.name || '',
     avatar: user?.avatar || '',
@@ -59,8 +45,23 @@ export const OnboardingPage = () => {
     degree: user?.degree || 'B.Tech',
     branch: user?.branch || 'Computer Science & Engineering',
     semester: user?.semester || 1,
-    academicYear: user?.academicYear || '2024-2025',
+    academicYear: user?.academicYear || '2025-2026',
   });
+
+  useEffect(() => {
+    if (user) {
+      setFormData((prev) => ({
+        ...prev,
+        name: prev.name || user.name || '',
+        avatar: prev.avatar || user.avatar || '',
+        college: prev.college || user.college || '',
+        degree: user.degree || prev.degree,
+        branch: user.branch || prev.branch,
+        semester: user.semester || prev.semester,
+        academicYear: user.academicYear || prev.academicYear,
+      }));
+    }
+  }, [user]);
 
   const [errors, setErrors] = useState({});
 
@@ -74,7 +75,9 @@ export const OnboardingPage = () => {
   const validateStep = (currentStep) => {
     const newErrors = {};
     if (currentStep === 1) {
-      if (!formData.name.trim()) newErrors.name = 'Full name is required';
+      if (!formData.name.trim() || formData.name.trim().length < 2) {
+        newErrors.name = 'Full name must be at least 2 characters';
+      }
     } else if (currentStep === 2) {
       if (!formData.college.trim()) newErrors.college = 'College/University name is required';
       if (!formData.degree) newErrors.degree = 'Please select your degree';
@@ -159,13 +162,13 @@ export const OnboardingPage = () => {
           <CardContent className="p-6 sm:p-8">
             {/* STEP 1: Personal Info */}
             {step === 1 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                     Tell us about yourself
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Let's personalize your Acadly study space.
+                    Let&apos;s personalize your Acadly study space.
                   </p>
                 </div>
 
@@ -177,9 +180,9 @@ export const OnboardingPage = () => {
                   />
                   <div className="space-y-2 text-center sm:text-left">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Choose an avatar preset or use initial
+                      Profile picture (optional) — pick an avatar or use initials
                     </p>
-                    <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
+                    <div className="flex flex-wrap gap-2 justify-center sm:justify-start items-center">
                       {AVATAR_PRESETS.map((preset) => {
                         const url = `https://api.dicebear.com/7.x/bottts/svg?seed=${preset}&backgroundColor=7c3aed`;
                         const isSelected = formData.avatar === url;
@@ -188,16 +191,28 @@ export const OnboardingPage = () => {
                             key={preset}
                             type="button"
                             onClick={() => handleChange('avatar', url)}
-                            className={`w-8 h-8 rounded-full overflow-hidden border-2 transition-transform hover:scale-110 ${
+                            className={`w-8 h-8 rounded-full overflow-hidden border-2 bg-brand-100 dark:bg-brand-950 transition-transform hover:scale-110 ${
                               isSelected
                                 ? 'border-brand-600 ring-2 ring-brand-500/20'
                                 : 'border-transparent'
                             }`}
+                            aria-label={`Select ${preset} avatar`}
                           >
                             <img src={url} alt={preset} className="w-full h-full object-cover" />
                           </button>
                         );
                       })}
+                      <button
+                        type="button"
+                        onClick={() => handleChange('avatar', '')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                          formData.avatar === ''
+                            ? 'bg-brand-50 dark:bg-brand-950/60 border-brand-500 text-brand-700 dark:text-brand-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        Initials
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -215,7 +230,7 @@ export const OnboardingPage = () => {
 
             {/* STEP 2: Academic Info */}
             {step === 2 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                     Where do you study?
@@ -262,10 +277,10 @@ export const OnboardingPage = () => {
 
             {/* STEP 3: Semester Setup */}
             {step === 3 && (
-              <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="space-y-6">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                    Semester & Branch Details
+                    Semester &amp; Branch Details
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                     Select your current semester standing and engineering specialization.
@@ -273,10 +288,14 @@ export const OnboardingPage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label
+                    htmlFor="onboarding-branch"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
                     Engineering Branch / Major <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    id="onboarding-branch"
                     value={formData.branch}
                     onChange={(e) => handleChange('branch', e.target.value)}
                     className="w-full rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 text-sm px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
@@ -314,7 +333,7 @@ export const OnboardingPage = () => {
                 <Input
                   label="Academic Session Year"
                   leftIcon={<Calendar className="w-4 h-4" />}
-                  placeholder="e.g. 2024-2025"
+                  placeholder="e.g. 2025-2026"
                   value={formData.academicYear}
                   onChange={(e) => handleChange('academicYear', e.target.value)}
                   error={errors.academicYear}
@@ -325,17 +344,17 @@ export const OnboardingPage = () => {
 
             {/* STEP 4: Completion Screen */}
             {step === 4 && (
-              <div className="text-center py-4 space-y-6 animate-in zoom-in-95 duration-200">
+              <div className="text-center py-4 space-y-6">
                 <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-850/60 flex items-center justify-center text-emerald-600 mx-auto shadow-subtle">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
 
                 <div className="space-y-2">
                   <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                    You're All Set, {formData.name.split(' ')[0]}!
+                    You&apos;re All Set, {formData.name.split(' ')[0]}!
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Your semester profile has been successfully configured. Here is your academic setup summary:
+                    Your semester profile is ready to be saved. Review your academic setup summary:
                   </p>
                 </div>
 
@@ -353,7 +372,7 @@ export const OnboardingPage = () => {
                       {formData.degree} in {formData.branch}
                     </span>
                   </div>
-                  <div className="flex justify-between items-center py-1 border-b border-slate-200/50 dark:border-slate-800">
+                  <div className="flex justify-between items-center py-1">
                     <span className="text-slate-400 font-medium">Standing:</span>
                     <span className="font-semibold text-brand-600 dark:text-brand-400">
                       Semester {formData.semester} ({formData.academicYear})
@@ -365,11 +384,12 @@ export const OnboardingPage = () => {
 
             {/* Navigation Buttons */}
             <div className="flex items-center justify-between pt-8 border-t border-slate-100 dark:border-slate-800/80 mt-6">
-              {step > 1 && step < 4 ? (
+              {step > 1 ? (
                 <Button
                   variant="outline"
                   size="md"
                   onClick={handleBack}
+                  disabled={loading}
                   leftIcon={<ArrowLeft className="w-4 h-4" />}
                 >
                   Back

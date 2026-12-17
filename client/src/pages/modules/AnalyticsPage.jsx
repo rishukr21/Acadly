@@ -1,8 +1,10 @@
 import React from 'react';
 import { BarChart3 } from 'lucide-react';
 import ModulePlaceholder from './ModulePlaceholder';
+import { useToast } from '../../context/ToastContext';
 
 export const AnalyticsPage = () => {
+  const toast = useToast();
   return (
     <ModulePlaceholder
       icon={<BarChart3 className="w-7 h-7" />}
@@ -11,7 +13,8 @@ export const AnalyticsPage = () => {
       emptyTitle="Insufficient study data collected"
       emptyDescription="After completing your first week of study sessions and subject topic milestones, rich charts and analytics will populate here."
       actionLabel="Learn About Velocity Metrics"
-      onAction={() => alert('Analytics dashboard engine is coming in Phase 3!')}
+      badge="Phase 3 Module"
+      onAction={() => toast.info('Analytics engine is scheduled for Phase 3.')}
     />
   );
 };

@@ -33,11 +33,8 @@ export const Navbar = () => {
             <a href="#how-it-works" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
               How It Works
             </a>
-            <a href="#why-acadly" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
-              Why Acadly
-            </a>
-            <a href="#ai-learning" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
-              AI Assistant
+            <a href="#about" className="hover:text-brand-600 dark:hover:text-brand-400 transition-colors">
+              About
             </a>
           </nav>
 
@@ -99,18 +96,11 @@ export const Navbar = () => {
               How It Works
             </a>
             <a
-              href="#why-acadly"
+              href="#about"
               onClick={() => setMobileMenuOpen(false)}
               className="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-850"
             >
-              Why Acadly
-            </a>
-            <a
-              href="#ai-learning"
-              onClick={() => setMobileMenuOpen(false)}
-              className="px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-850"
-            >
-              AI Assistant
+              About
             </a>
           </nav>
           <div className="pt-3 border-t border-slate-100 dark:border-slate-850 flex flex-col gap-2">

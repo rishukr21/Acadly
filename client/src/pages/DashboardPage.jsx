@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   CalendarDays,
@@ -7,26 +7,92 @@ import {
   Sparkles,
   Flame,
   Plus,
-  CheckCircle,
+  CheckCircle2,
+  Circle,
   Timer,
   BarChart3,
   ArrowRight,
-  TrendingUp,
-  AlertCircle,
+  RotateCcw,
+  ChevronRight,
+  ListTodo,
 } from 'lucide-react';
 import Card, { CardHeader, CardTitle, CardContent } from '../components/common/Card';
 import Button from '../components/common/Button';
 import EmptyState from '../components/common/EmptyState';
+import ProgressBar from '../components/common/ProgressBar';
+import ProgressRing from '../components/common/ProgressRing';
+import CountdownTimer from '../components/exams/CountdownTimer';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { dashboardService } from '../services/dashboardService';
+import { taskService } from '../services/taskService';
+import { formatDisplayDate, formatMinutesLabel } from '../utils/dateUtils';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadSummary = useCallback(async () => {
+    try {
+      const res = await dashboardService.getSummary();
+      if (res.success) {
+        setSummary(res.data);
+      }
+    } catch (err) {
+      toast.error(err.message || 'Failed to load dashboard summary.');
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  const handleToggleTodayTask = async (task) => {
+    const nextStatus = task.status === 'Completed' ? 'Pending' : 'Completed';
+    try {
+      await taskService.update(task._id, { status: nextStatus });
+      toast.success(nextStatus === 'Completed' ? 'Task completed!' : 'Task reopened.');
+      loadSummary();
+    } catch (err) {
+      toast.error(err.message || 'Could not update task.');
+    }
+  };
+
+  const syllabus = summary?.syllabus || {
+    totalSubjects: 0,
+    totalTopics: 0,
+    completedTopics: 0,
+    needsRevisionTopics: 0,
+    pendingTopics: 0,
+    progressPercentage: 0,
+  };
+  const subjectList = summary?.subjects || [];
+  const tasksSummary = summary?.tasks || {
+    total: 0,
+    completed: 0,
+    remaining: 0,
+    plannedMinutes: 0,
+    completionPercentage: 0,
+    items: [],
+  };
+  const nearestExam = summary?.exams?.nearestExam || null;
+  const upcomingExams = summary?.exams?.upcoming || [];
+
+  // Choose primary subject to "Continue preparation"
+  const activeSubject =
+    subjectList.find((s) => s.totalTopics > 0 && s.progressPercentage < 100) || subjectList[0];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Welcome Banner */}
+    <div className="space-y-6">
+      {/* Welcome Banner + Nearest Exam Spotlight */}
       <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-r from-brand-900 via-indigo-950 to-slate-950 text-white relative overflow-hidden shadow-elevated border border-brand-850">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-semibold text-brand-200">
               <Sparkles className="w-3.5 h-3.5 text-brand-300" />
@@ -35,237 +101,458 @@ export const DashboardPage = () => {
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Welcome to your study hub, {user?.name?.split(' ')[0] || 'Student'}! 👋
+              Welcome to your study hub,{' '}
+              <span className="whitespace-nowrap">{user?.name?.split(' ')[0] || 'Student'}! 👋</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl">
-              Get ready for your semester exams. Set up your subjects, configure your exam dates,
-              and start building your daily study streak.
+              {syllabus.totalSubjects === 0
+                ? 'Start by adding your semester subjects, syllabus topics, study tasks, and exam timetable.'
+                : `You have ${syllabus.totalSubjects} active subject(s) with ${syllabus.progressPercentage}% weighted syllabus coverage.`}
             </p>
+
+            {/* Quick Actions */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+              <Button
+                size="sm"
+                variant="inverted"
+                onClick={() => navigate('/dashboard/subjects')}
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
+              >
+                Add Subject
+              </Button>
+              <Button
+                size="sm"
+                variant="outlineLight"
+                onClick={() => navigate('/dashboard/planner')}
+                leftIcon={<CalendarDays className="w-3.5 h-3.5" />}
+              >
+                Create Study Task
+              </Button>
+              <Button
+                size="sm"
+                variant="outlineLight"
+                onClick={() => navigate('/dashboard/exams')}
+                leftIcon={<Clock className="w-3.5 h-3.5" />}
+              >
+                Add Examination
+              </Button>
+              {activeSubject && (
+                <Button
+                  size="sm"
+                  variant="outlineLight"
+                  onClick={() => navigate(`/dashboard/subjects/${activeSubject._id}`)}
+                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  Continue {activeSubject.code}
+                </Button>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to="/dashboard/subjects">
-              <Button size="md" className="bg-white text-slate-900 hover:bg-slate-100" leftIcon={<Plus className="w-4 h-4" />}>
-                Add First Subject
-              </Button>
-            </Link>
-            <Link to="/dashboard/planner">
-              <Button size="md" variant="outline" className="border-white/20 text-white hover:bg-white/10">
-                Plan Study Today
-              </Button>
-            </Link>
+          {/* Nearest Examination Countdown Widget */}
+          <div className="shrink-0">
+            {nearestExam ? (
+              <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 space-y-2.5">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-brand-200 block">
+                  Nearest Examination
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-white leading-tight">
+                    {nearestExam.subjectId?.code} — {nearestExam.title}
+                  </p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    {formatDisplayDate(nearestExam.examDate)} at {nearestExam.startTime}
+                  </p>
+                </div>
+                <CountdownTimer targetDateTime={nearestExam.examDateTime} variant="blocks" />
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs text-slate-300 max-w-xs">
+                <span className="font-semibold text-white block mb-1">No Upcoming Exams</span>
+                Schedule your exam dates in Exam Schedule to display a live countdown here.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* 4 Summary Stat Widgets (Honest State: Zero fabricated stats) */}
+      {/* Summary Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Overall Preparation Progress */}
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
+        {/* Overall Weighted Syllabus Completion */}
+        <Card className="p-5 flex items-center justify-between gap-4">
+          <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Overall Preparation
+              Overall Syllabus
             </span>
-            <div className="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-950/60 flex items-center justify-center text-brand-600 dark:text-brand-400">
-              <TrendingUp className="w-4 h-4" />
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                {loading ? '—' : `${syllabus.progressPercentage}%`}
+              </span>
+              <span className="text-xs text-slate-400">Weighted</span>
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">0%</span>
-              <span className="text-xs text-slate-400">Syllabus Ready</span>
-            </div>
-            <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div className="bg-brand-600 h-full w-0" />
-            </div>
-            <p className="text-[11px] text-slate-400 mt-2">
-              Tracked as you complete units in Phase 2
+            <p className="text-[11px] text-slate-400">
+              {syllabus.totalSubjects} subject(s) • {syllabus.totalTopics} topics
             </p>
           </div>
+          <ProgressRing
+            percentage={syllabus.progressPercentage}
+            size={68}
+            strokeWidth={6}
+          />
         </Card>
 
-        {/* Total Subjects */}
+        {/* Topic Breakdown */}
         <Card className="p-5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Registered Subjects
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              <BookOpen className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">0</span>
-              <span className="text-xs text-slate-400">Enrolled courses</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-3">
-              No subjects added for Sem {user?.semester || 1} yet
-            </p>
-          </div>
-        </Card>
-
-        {/* Study Hours & Streak */}
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Current Streak
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-orange-50 dark:bg-orange-950/60 flex items-center justify-center text-orange-500">
-              <Flame className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">0 Days</span>
-              <span className="text-xs text-slate-400">Study Streak</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-3">
-              Complete a study session to ignite your streak
-            </p>
-          </div>
-        </Card>
-
-        {/* Completed Topics */}
-        <Card className="p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-              Topics Mastered
+              Syllabus Topics
             </span>
             <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <CheckCircle className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-black text-slate-900 dark:text-white">0 / 0</span>
-              <span className="text-xs text-slate-400">Topics</span>
+              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                {loading ? '—' : `${syllabus.completedTopics} / ${syllabus.totalTopics}`}
+              </span>
+              <span className="text-xs text-slate-400">Completed</span>
             </div>
-            <p className="text-[11px] text-slate-400 mt-3">
-              Ready for syllabus import
+            <div className="flex items-center gap-3 text-[11px] mt-2">
+              <span className="text-slate-500 dark:text-slate-400">
+                Pending: <strong className="text-slate-700 dark:text-slate-200">{syllabus.pendingTopics}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                <RotateCcw className="w-3 h-3" />
+                Revision: <strong>{syllabus.needsRevisionTopics}</strong>
+              </span>
+            </div>
+          </div>
+        </Card>
+
+        {/* Today's Tasks Completion */}
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Today&apos;s Study Tasks
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <ListTodo className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-black text-slate-900 dark:text-white">
+                {loading ? '—' : `${tasksSummary.completionPercentage}%`}
+              </span>
+              <span className="text-xs text-slate-400">
+                ({tasksSummary.completed}/{tasksSummary.total} done)
+              </span>
+            </div>
+            <ProgressBar
+              percentage={tasksSummary.completionPercentage}
+              height="h-1.5"
+              className="mt-2"
+            />
+            <p className="text-[11px] text-slate-400 mt-1.5">
+              Planned: {formatMinutesLabel(tasksSummary.plannedMinutes)}
             </p>
+          </div>
+        </Card>
+
+        {/* Future Phase Placeholder Card: Streaks & Study Hours */}
+        <Card className="p-5 border-dashed">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Study Hours &amp; Streak
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-300">
+              Phase 3
+            </span>
+          </div>
+          <div className="mt-3 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/40 flex items-center justify-center text-orange-500 shrink-0">
+              <Flame className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                Pomodoro &amp; Streak Tracking
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Logged study hours &amp; streaks activate in Phase 3.
+              </p>
+            </div>
           </div>
         </Card>
       </div>
 
-      {/* AI Recommendation Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-brand-50/70 dark:bg-brand-950/40 border border-brand-200/60 dark:border-brand-850/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-subtle">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-              AI Study Assistant Recommendation
-            </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Welcome! To start generating personalized revision schedules and daily targets, add your first subject in the Subject Tracker.
-            </p>
-          </div>
-        </div>
-        <Link to="/dashboard/subjects" className="shrink-0">
-          <Button size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
-            Configure Subjects
-          </Button>
-        </Link>
-      </div>
-
-      {/* Main Grid: 2 Columns */}
+      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (8 cols): Today's Tasks & Weekly Activity */}
+        {/* Left Column (8 cols): Subject-wise Progress + Today's Tasks */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Today's Study Tasks */}
+          {/* Subject-wise Progress */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Today's Study Tasks</CardTitle>
-                <p className="text-xs text-slate-400 mt-0.5">Focus areas scheduled for today</p>
+                <CardTitle>Subject-wise Preparation</CardTitle>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Click any subject to manage units, chapters, and topics
+                </p>
               </div>
-              <Link to="/dashboard/planner">
+              <Link to="/dashboard/subjects">
                 <Button size="sm" variant="outline" leftIcon={<Plus className="w-3.5 h-3.5" />}>
-                  Add Task
+                  Manage
                 </Button>
               </Link>
             </CardHeader>
             <CardContent>
-              <EmptyState
-                icon={<CalendarDays className="w-6 h-6" />}
-                title="No study tasks scheduled for today"
-                description="Keep your preparation organized by breaking down heavy engineering concepts into daily manageable tasks."
-                actionLabel="Create First Study Task"
-                onAction={() => {}}
-              />
+              {subjectList.length === 0 ? (
+                <EmptyState
+                  icon={<BookOpen className="w-6 h-6" />}
+                  title="You haven't added any subjects yet"
+                  description="Add your semester subjects to build your syllabus hierarchy and monitor completion progress."
+                  actionLabel="Add First Subject"
+                  onAction={() => navigate('/dashboard/subjects')}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {subjectList.map((sub) => (
+                    <Link
+                      key={sub._id}
+                      to={`/dashboard/subjects/${sub._id}`}
+                      className="block p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800 hover:border-brand-500/40 transition-all group"
+                    >
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="text-[11px] font-mono font-bold px-2 py-0.5 rounded text-white shrink-0"
+                            style={{ backgroundColor: sub.color || '#7c3aed' }}
+                          >
+                            {sub.code}
+                          </span>
+                          <span className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate group-hover:text-brand-600 dark:group-hover:text-brand-400">
+                            {sub.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0 text-xs">
+                          <span className="text-slate-400">
+                            {sub.completedTopics}/{sub.totalTopics} topics
+                          </span>
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {sub.progressPercentage}%
+                          </span>
+                        </div>
+                      </div>
+                      <ProgressBar
+                        percentage={sub.progressPercentage}
+                        color={sub.color}
+                        height="h-1.5"
+                      />
+                    </Link>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Weekly Activity Visualization */}
+          {/* Today's Study Tasks */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Weekly Study Velocity</CardTitle>
-                <p className="text-xs text-slate-400 mt-0.5">Hours logged across the last 7 days</p>
+                <CardTitle>Today&apos;s Study Tasks</CardTitle>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {tasksSummary.remaining} remaining • {formatMinutesLabel(tasksSummary.plannedMinutes)} planned
+                </p>
               </div>
-              <span className="text-xs font-semibold text-slate-400">Total: 0.0 hrs</span>
+              <Link to="/dashboard/planner">
+                <Button size="sm" variant="outline" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
+                  Open Planner
+                </Button>
+              </Link>
             </CardHeader>
             <CardContent>
-              <EmptyState
-                icon={<BarChart3 className="w-6 h-6" />}
-                title="Your study activity will appear here"
-                description="Once you start utilizing the Pomodoro timer or logging revision sessions, your daily velocity breakdown will display here."
-              />
+              {tasksSummary.items.length === 0 ? (
+                <EmptyState
+                  icon={<CalendarDays className="w-6 h-6" />}
+                  title="No study tasks scheduled for today"
+                  description="Schedule focused tasks in your Study Planner to organize your daily preparation."
+                  actionLabel="Open Study Planner"
+                  onAction={() => navigate('/dashboard/planner')}
+                />
+              ) : (
+                <div className="space-y-2.5">
+                  {tasksSummary.items.map((task) => (
+                    <div
+                      key={task._id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTodayTask(task)}
+                          className={`shrink-0 ${
+                            task.status === 'Completed'
+                              ? 'text-emerald-500'
+                              : 'text-slate-400 hover:text-brand-600'
+                          }`}
+                          aria-label={`Toggle ${task.title}`}
+                        >
+                          {task.status === 'Completed' ? (
+                            <CheckCircle2 className="w-5 h-5" />
+                          ) : (
+                            <Circle className="w-5 h-5" />
+                          )}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className={`text-sm font-semibold truncate ${
+                              task.status === 'Completed'
+                                ? 'line-through text-slate-400'
+                                : 'text-slate-800 dark:text-slate-100'
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            {task.subjectId?.code}
+                            {task.startTime ? ` • ${task.startTime}` : ''} •{' '}
+                            {formatMinutesLabel(task.estimatedMinutes)}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
+                        {task.priority}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
 
-        {/* Right Column (4 cols): Upcoming Exams & Quick Launch */}
+        {/* Right Column (4 cols): Upcoming Exams + Future Phase Notice */}
         <div className="lg:col-span-4 space-y-6">
-          {/* Upcoming Examinations Countdown */}
+          {/* Upcoming Examinations */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Upcoming Exams</CardTitle>
-              <Link to="/dashboard/exams" className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+              <Link
+                to="/dashboard/exams"
+                className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+              >
                 View all
               </Link>
             </CardHeader>
             <CardContent>
-              <EmptyState
-                icon={<Clock className="w-6 h-6" />}
-                title="No upcoming exams scheduled"
-                description="Add your first mid-term, end-sem, or practical exam date to activate the countdown timer."
-                actionLabel="Add Exam Date"
-                onAction={() => {}}
-              />
+              {upcomingExams.length === 0 ? (
+                <EmptyState
+                  icon={<Clock className="w-6 h-6" />}
+                  title="No upcoming exams scheduled"
+                  description="Add your mid-term, end-sem, or practical exam dates to track live countdowns."
+                  actionLabel="Open Exam Schedule"
+                  onAction={() => navigate('/dashboard/exams')}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {upcomingExams.map((exam) => (
+                    <div
+                      key={exam._id}
+                      className="p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/70 dark:border-slate-800 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="text-[10px] font-mono font-bold px-2 py-0.5 rounded text-white"
+                          style={{ backgroundColor: exam.subjectId?.color || '#7c3aed' }}
+                        >
+                          {exam.subjectId?.code}
+                        </span>
+                        <CountdownTimer targetDateTime={exam.examDateTime} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                          {exam.title}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {formatDisplayDate(exam.examDate)} at {exam.startTime} • Syllabus:{' '}
+                          {exam.subjectProgress?.progressPercentage || 0}%
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Quick Study Launchpad */}
+          {/* Future-Phase Modules Preview (Clearly Labelled) */}
           <Card className="p-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              Quick Study Launchpad
+              Upcoming Phases
             </h4>
             <div className="space-y-2">
               <Link
-                to="/dashboard/pomodoro"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors group"
+                to="/dashboard/revision"
+                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Timer className="w-4 h-4 text-brand-600 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Start 25m Pomodoro Sprint
-                  </span>
+                  <RotateCcw className="w-4 h-4 text-amber-500" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                      Revision Scheduler
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      {syllabus.needsRevisionTopics} topic(s) flagged • Coming Soon
+                    </span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </Link>
+
+              <Link
+                to="/dashboard/pomodoro"
+                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Timer className="w-4 h-4 text-brand-600" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                      Pomodoro Focus Timer
+                    </span>
+                    <span className="text-[10px] text-slate-400">Phase 3 Study Tracking</span>
+                  </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400" />
               </Link>
 
               <Link
                 to="/dashboard/ai-assistant"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors group"
+                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-brand-600 group-hover:scale-110 transition-transform" />
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Ask AI Exam Question
-                  </span>
+                  <Sparkles className="w-4 h-4 text-brand-600" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                      AI Study Recommendations
+                    </span>
+                    <span className="text-[10px] text-slate-400">Phase 3 AI Tutor</span>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </Link>
+
+              <Link
+                to="/dashboard/analytics"
+                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-100 dark:border-slate-800 hover:border-brand-500/30 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <BarChart3 className="w-4 h-4 text-indigo-500" />
+                  <div>
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                      Study Hours &amp; Analytics
+                    </span>
+                    <span className="text-[10px] text-slate-400">Phase 3 Insights</span>
+                  </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-400" />
               </Link>
@@ -276,11 +563,5 @@ export const DashboardPage = () => {
     </div>
   );
 };
-
-const ChevronRight = ({ className = 'w-4 h-4' }) => (
-  <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-  </svg>
-);
 
 export default DashboardPage;
