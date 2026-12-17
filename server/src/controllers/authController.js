@@ -23,6 +23,7 @@ export const register = async (req, res, next) => {
       name: name.trim(),
       email: email.toLowerCase(),
       passwordHash: password,
+
       avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name.trim())}&backgroundColor=7c3aed,6d28d9,4c1d95`,
       onboardingCompleted: false,
     });
@@ -173,7 +174,7 @@ export const forgotPassword = async (req, res, next) => {
     const resetUrl = `${ENV.CLIENT_URL}/reset-password/${rawToken}`;
 
     if (ENV.NODE_ENV === 'development') {
-      console.log(`🔑 [AUTH] Development password reset URL for ${user.email}: ${resetUrl}`);
+      console.log(`[AUTH] Development password reset URL for ${user.email}: ${resetUrl}`);
       return successResponse(res, genericMessage, {
         devResetPath: `/reset-password/${rawToken}`,
       });
